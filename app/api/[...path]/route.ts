@@ -73,25 +73,15 @@ async function handler(
     if (area === "public" && method === "GET") {
       if (!process.env.DATABASE_URL)
         return json({ session: null, configured: false });
-      const [s] = await rows(
-        sql`SELECT * FROM writing_sessions WHERE status<>'closed' AND start_at<=now() AND end_at>now() ORDER BY start_at LIMIT 1`,
-      );
-      const [setting] = await rows(
-        sql`SELECT value FROM settings WHERE key='nim_pattern'`,
-      );
-      return json({
-        configured: true,
-        nim_pattern: setting?.value,
-        writer_access: await writerAccess(await optionalOwner()),
-        session: s
-          ? {
-              ...s,
-              themes: await rows(
-                sql`SELECT * FROM session_themes WHERE session_id=${s.id} ORDER BY display_order`,
-              ),
-            }
-          : null,
-      });
+      const [sessions, [setting], access] = await Promise.all([
+        rows(sql`SELECT w.*, COALESCE((SELECT json_agg(t ORDER BY t.display_order)
+          FROM session_themes t WHERE t.session_id=w.id),'[]'::json) AS themes
+          FROM writing_sessions w WHERE w.status<>'closed' AND w.start_at<=now()
+          AND w.end_at>now() ORDER BY w.start_at LIMIT 1`),
+        rows(sql`SELECT value FROM settings WHERE key='nim_pattern'`),
+        optionalOwner().then(hash => writerAccess(hash)),
+      ]);
+      return json({configured:true,nim_pattern:setting?.value,writer_access:access,session:sessions[0] ?? null});
     }
     if (area === "auth") {
       if (method === "GET") return json({ admin: await admin() });
@@ -135,7 +125,8 @@ async function handler(
     }
     if (area === "drafts") {
       const ownerHash = await owner(method === "POST" && !id);
-      if (await cleanupExpiredDrafts()) await cleanDeletedAssets().catch(() => {});
+      // Single-document reads and writes already enforce the TTL in getDocument / lockDocument.
+      if (!id && await cleanupExpiredDrafts()) await cleanDeletedAssets().catch(() => {});
       if (method === "GET" && !id) {
         return json({
           writer_access: await writerAccess(ownerHash),
@@ -269,16 +260,31 @@ async function handler(
     }
     if (area === "admin") {
       const a = await admin();
-      if (await cleanupExpiredDrafts()) await cleanDeletedAssets().catch(() => {});
       const resource = id;
       const target = action;
       const sub = path[3];
       if (resource === "dashboard" && method === "GET") {
         const [stats] = await rows(
-          sql`SELECT (SELECT count(*)::int FROM writing_sessions) AS sessions,(SELECT count(*)::int FROM writing_sessions WHERE status<>'closed' AND start_at<=now() AND end_at>now()) AS active,(SELECT count(DISTINCT w.nim)::int FROM writers w WHERE EXISTS(SELECT 1 FROM submissions live WHERE live.writer_id=w.id AND (live.status<>'draft' OR live.updated_at>now()-interval '24 hours'))) AS writers,count(*)::int AS submissions,count(*) FILTER(WHERE status='draft')::int AS drafts,count(*) FILTER(WHERE status='submitted')::int AS submitted,count(*) FILTER(WHERE is_starred)::int AS starred,(SELECT count(DISTINCT r.submission_id)::int FROM ai_reviews r JOIN submissions live ON live.id=r.submission_id WHERE live.status<>'draft' OR live.updated_at>now()-interval '24 hours') AS reviewed FROM submissions WHERE status<>'draft' OR updated_at>now()-interval '24 hours'`,
+          sql`SELECT
+            (SELECT row_to_json(current_ws) FROM (
+              SELECT ws.id,ws.title,ws.end_at,ws.max_pages,
+                (SELECT count(*) FROM session_themes t WHERE t.session_id=ws.id) AS theme_count
+              FROM writing_sessions ws
+              WHERE ws.status<>'closed' AND ws.start_at<=now() AND ws.end_at>now()
+              ORDER BY ws.start_at LIMIT 1
+            ) current_ws) AS current_session,
+            (SELECT coalesce(json_agg(item ORDER BY item.updated_at DESC),'[]'::json) FROM (
+              SELECT s.id,s.title,s.status,s.is_starred,s.updated_at,w.name,t.title AS theme_title
+              FROM submissions s JOIN writers w ON w.id=s.writer_id
+              JOIN session_themes t ON t.id=s.theme_id
+              WHERE s.status<>'draft' OR s.updated_at>now()-interval '24 hours'
+              ORDER BY s.updated_at DESC LIMIT 5
+            ) item) AS recent,
+            (SELECT count(*)::int FROM writing_sessions) AS sessions,(SELECT count(*)::int FROM writing_sessions WHERE status<>'closed' AND start_at<=now() AND end_at>now()) AS active,(SELECT count(DISTINCT w.nim)::int FROM writers w WHERE EXISTS(SELECT 1 FROM submissions live WHERE live.writer_id=w.id AND (live.status<>'draft' OR live.updated_at>now()-interval '24 hours'))) AS writers,count(*)::int AS submissions,count(*) FILTER(WHERE status='draft')::int AS drafts,count(*) FILTER(WHERE status='submitted')::int AS submitted,count(*) FILTER(WHERE is_starred)::int AS starred,(SELECT count(DISTINCT r.submission_id)::int FROM ai_reviews r JOIN submissions live ON live.id=r.submission_id WHERE live.status<>'draft' OR live.updated_at>now()-interval '24 hours') AS reviewed FROM submissions WHERE status<>'draft' OR updated_at>now()-interval '24 hours'`,
         );
         return json(stats);
       }
+      if (await cleanupExpiredDrafts()) await cleanDeletedAssets().catch(() => {});
       if (resource === "sessions") {
         if (method === "PATCH") {
           uuid(target);
@@ -287,12 +293,8 @@ async function handler(
         }
         if (method === "GET") {
           const all = await rows(
-            sql`SELECT ws.*,(SELECT count(*)::int FROM submissions s WHERE s.session_id=ws.id AND (s.status<>'draft' OR s.updated_at>now()-interval '24 hours')) AS count FROM writing_sessions ws ORDER BY start_at DESC`,
+            sql`SELECT ws.*,coalesce((SELECT json_agg(st ORDER BY st.display_order) FROM session_themes st WHERE st.session_id=ws.id),'[]'::json) AS themes,(SELECT count(*)::int FROM submissions s WHERE s.session_id=ws.id AND (s.status<>'draft' OR s.updated_at>now()-interval '24 hours')) AS count FROM writing_sessions ws ORDER BY start_at DESC`,
           );
-          for (const s of all)
-            s.themes = await rows(
-              sql`SELECT * FROM session_themes WHERE session_id=${s.id} ORDER BY display_order`,
-            );
           return json(all);
         }
         if (method === "POST" || method === "PUT") {

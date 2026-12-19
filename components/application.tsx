@@ -1,4 +1,6 @@
 "use client";
+import { Ink } from "./ink";
+import { CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -16,7 +18,7 @@ import { get, set, del } from "idb-keyval";
 import type { WriterAccess } from "@/lib/writers";
 import { digitsOnly, identitySchema, type Identity, type SessionData } from "@/lib/model";
 import {
-  Brand,
+  ThemeSwitch, Brand,
   Button,
   Modal,
   Spinner,
@@ -44,7 +46,7 @@ export default function Application() {
     return (
       <div className="public-page">
         <header>
-          <Brand />
+          <Brand /><ThemeSwitch/>
         </header>
         <main className="success">
           <span className="success-icon">
@@ -151,6 +153,7 @@ function WriterStart({ step }: { step: number }) {
       })
       .catch(() => {});
     const timer = setInterval(() => {
+      if (document.hidden) return;
       api("public")
         .then((d) => {
           if (active) {
@@ -161,6 +164,7 @@ function WriterStart({ step }: { step: number }) {
         .catch(() => {});
     }, 30000);
     const draftTimer = setInterval(() => {
+      if (document.hidden) return;
       void api("drafts").then((data) => {
         if (!active) return;
         setResume(data.drafts[0] || null);
@@ -203,19 +207,21 @@ function WriterStart({ step }: { step: number }) {
   return (
     <div className="public-page">
       <header>
-        <Brand />
+        <Brand /><ThemeSwitch/>
       </header>
       {!step ? (
         <main className="simple-home">
-          {loading ? (
-            <p className="session-empty" role="status">
-              Memuat...
-            </p>
-          ) : session ? (
-            <section className="simple-session">
-              <h1>{session.title}</h1>
-              {session.description && <p>{session.description}</p>}
-              <small>Ditutup {date(session.end_at)}</small>
+          <Ink/>
+          <section className="simple-session">
+            <h1>Tulis tentang<br/>dunia siber<i>.</i></h1>
+            <p>Bagikan pengetahuan dan pengalamanmu seputar keamanan siber. Pilih tema dari pengurus, lalu tulis dengan gayamu sendiri.</p>
+            {loading ? <small role="status">Memuat sesi…</small> : session ? (
+              <>
+              <div className="session-line">
+                <strong>{session.title}</strong>
+                <small><CalendarDays size={15}/> Ditutup {date(session.end_at)}</small>
+                {session.description && <details><summary>Detail sesi</summary><p>{session.description}</p></details>}
+              </div>
               {locked && (
                 <p className="writer-lock-note">
                   Kamu bisa menulis lagi pada {date(access.next_allowed_at!)}.
@@ -237,10 +243,12 @@ function WriterStart({ step }: { step: number }) {
                 </Button>
               )}
               </div>
-            </section>
-          ) : (
-            <h1 className="session-empty">Belum Ada Sesi Penulisan</h1>
-          )}
+              </>
+            ) : (
+              <><small>{error ? "Sesi belum bisa dimuat." : "Belum ada sesi penulisan yang dibuka."}</small>
+              {resume && <Button onClick={openResume}>Lihat tulisan terakhir</Button>}</>
+            )}
+          </section>
         </main>
       ) : (
         <main className="simple-form-layout">
@@ -418,7 +426,7 @@ function WriterStart({ step }: { step: number }) {
                     disabled={!selected || busy}
                     onClick={() => setThemeConfirm(true)}
                   >
-                    Masuk workspace <ArrowRight size={16} />
+                    Mulai menulis <ArrowRight size={16} />
                   </Button>
                 </div>
               </>
@@ -426,6 +434,7 @@ function WriterStart({ step }: { step: number }) {
           </section>
         </main>
       )}
+      {!step && <footer className="colophon"><span>KSM Cyber Security</span><span>UPN Veteran Jakarta</span></footer>}
       {error && (
         <div className="page-alert">
           <ErrorBox message={error} />

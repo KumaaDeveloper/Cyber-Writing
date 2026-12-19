@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { get, set, del } from "idb-keyval";
 import {
+  Ellipsis, GripVertical,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
@@ -48,7 +49,7 @@ import {
   statusLabel,
 } from "@/lib/model";
 import {
-  Brand,
+  ThemeSwitch, Brand,
   Button,
   Modal,
   Spinner,
@@ -75,6 +76,7 @@ type FullDoc = DocumentData & {
   department: string;
   theme_title: string;
   session_title: string;
+  session_id?: string;
   max_pages: number;
   status: string;
   updated_at?: string;
@@ -150,6 +152,17 @@ export default function Workspace({
   readOnlyRef.current = readOnly;
   const localKey = "cw-" + (admin ? "admin-" : "") + "draft-" + id;
   useEffect(() => {
+    function closeMenus(e: Event) {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      document.querySelectorAll("details.options[open]").forEach(menu=>{
+        if(e instanceof KeyboardEvent || !menu.contains(e.target as Node)) menu.removeAttribute("open");
+      });
+    }
+    document.addEventListener("pointerdown",closeMenus);
+    document.addEventListener("keydown",closeMenus);
+    return ()=>{document.removeEventListener("pointerdown",closeMenus);document.removeEventListener("keydown",closeMenus)};
+  },[]);
+  useEffect(()=>{
     if (!drawer) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setDrawer(false);
@@ -178,8 +191,8 @@ export default function Workspace({
   }
   function update(d: FullDoc) {
     const previous = current.current;
-    if (previous) setReviews((items) => items.map((review) =>
-      reviewInputUnchanged(previous, d, review.page_id) ? review : { ...review, review_current: false },
+    if (previous && reviews.length) setReviews((items) => items.map((review) =>
+      review.review_current === false || reviewInputUnchanged(previous, d, review.page_id) ? review : { ...review, review_current: false },
     ));
     current.current = d;
     setDoc(d);
@@ -271,8 +284,8 @@ export default function Workspace({
     let active = true;
     async function init() {
       try {
-        const server = await api<FullDoc>(endpoint);
-        const cached = await get<LocalBackup>(localKey);
+        void import("./rich-editor").catch(() => {});
+        const [server, cached] = await Promise.all([api<FullDoc>(endpoint), get<LocalBackup>(localKey)]);
         if (!active) return;
         setReviews(server.reviews || []);
         let result = server;
@@ -373,7 +386,7 @@ export default function Workspace({
       void save();
     }, 15000);
     const expiryCheck = setInterval(() => {
-      if (!navigator.onLine || current.current?.status !== "draft" || dirty.current || saving.current) return;
+      if (document.hidden || !navigator.onLine || current.current?.status !== "draft" || dirty.current || saving.current) return;
       const checkedGeneration = generation.current;
       void api<FullDoc>(endpoint).then((server) => {
         if (current.current && current.current.version === server.version && !dirty.current) {
@@ -676,6 +689,14 @@ export default function Workspace({
     }
     router.push(admin ? "/admin/sessions" : "/");
   }
+  const saveStatus = <span className="save-state" role="status">
+            {saved.includes("Offline") ? (
+              <CloudOff size={14} />
+            ) : (
+              <Cloud size={14} />
+            )}
+            <span>{saved}</span>
+          </span>;
   return (
     <div className="workspace">
       <header className="workspace-header">
@@ -689,20 +710,14 @@ export default function Workspace({
           >
             <Menu />
           </button>
-          <Brand />
+          <div onClickCapture={(event)=>{if(dirty.current){event.preventDefault();void leaveWorkspace()}}}><Brand /></div>
         </div>
         <span className="workspace-label">
           {admin ? "ADMIN EDITOR" : "WORKSPACE"}
         </span>
         <div className="workspace-actions">
-          <span className="save-state" role="status">
-            {saved.includes("Offline") ? (
-              <CloudOff size={14} />
-            ) : (
-              <Cloud size={14} />
-            )}
-            <span>{saved}</span>
-          </span>
+          <ThemeSwitch/>
+          {(!admin || edit) && saveStatus}
           {admin ? (
             <Button
               variant="secondary"
@@ -725,7 +740,7 @@ export default function Workspace({
               onClick={() => setSubmitOpen(true)}
             >
               <Send size={15} />
-              <span>Kirim tulisan</span>
+              <span>Kirim</span>
             </Button>
           )}
         </div>
@@ -801,6 +816,10 @@ export default function Workspace({
           <span className="eyebrow">TEMA TERPILIH</span>
           <strong>{doc.theme_title}</strong>
           {doc.instructions && <p>{doc.instructions}</p>}
+          <div className="sidebar-links">
+            <Button variant="secondary" onClick={()=>{setDrawer(false);setPanel("references")}}>Sumber ({doc.references.length})</Button>
+            <Button variant="secondary" onClick={()=>{setDrawer(false);setPanel("notes")}}>Catatan ({doc.notes.length})</Button>
+          </div>
           <button
             className="icon-button sidebar-exit mobile-only"
             type="button"
@@ -841,7 +860,10 @@ export default function Workspace({
               </div>
             )}
             {admin && (
+              <>
+              {doc.session_id && !edit && <Link className="return-link" href={"/admin/sessions/"+doc.session_id+"/submissions"}><ArrowLeft size={16}/>{doc.session_title}</Link>}
               <div className="admin-document-bar">
+                <span className="initials" aria-hidden="true">{doc.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase()}</span>
                 <div>
                   <strong>{doc.name}</strong>
                   <small>
@@ -850,6 +872,7 @@ export default function Workspace({
                   </small>
                 </div>
                 <Button
+                  aria-label={doc.is_starred ? "Hapus bintang" : "Bintangi tulisan"}
                   variant="ghost"
                   onClick={async () => {
                     try {
@@ -914,14 +937,15 @@ export default function Workspace({
                     </option>
                   ))}
                 </select>
-              </div>
+              </div></>
             )}
             <div className="document-title-row">
+              {!admin && !readOnly && saveStatus}
               <div>
                 <label className="eyebrow" htmlFor="doc-title">
                   JUDUL TULISAN
                 </label>
-                <input
+                <textarea rows={1}
                   id="doc-title"
                   className="document-title"
                   value={doc.title}
@@ -932,7 +956,7 @@ export default function Workspace({
                 />
               </div>
               {!readOnly && (
-                <ToolMenu>{(close) => (
+                <ToolMenu label="Sisipkan">{(close) => (
                 <div className="insert-tool-grid">
                   {[
                     ["text", Type, "Teks"],
@@ -965,9 +989,9 @@ export default function Workspace({
               <div className="paper-eyebrow">
                 <span>HALAMAN {String(pageIndex + 1).padStart(2, "0")}</span>
                 {!readOnly && (
-                  <div className="page-tools">
+                  <details className="options"><summary aria-label="Atur halaman" title="Atur halaman"><Ellipsis size={21}/></summary><div className="page-tools" onClick={e=>e.currentTarget.parentElement?.removeAttribute("open")}>
                     <button
-                      title="Pindahkan halaman ke depan"
+                      aria-label="Pindahkan halaman ke depan" title="Pindahkan halaman ke depan"
                       disabled={pageIndex === 0}
                       onClick={() => {
                         const pages = [...doc.pages];
@@ -1012,10 +1036,10 @@ export default function Workspace({
                     >
                       <Trash2 size={14} />
                     </button>
-                  </div>
+                  </div></details>
                 )}
               </div>
-              <input
+              <textarea rows={1}
                 className="page-title"
                 aria-label="Judul halaman"
                 placeholder="Judul halaman"
@@ -1030,7 +1054,7 @@ export default function Workspace({
               {page.blocks.map((b, i) => (
                 <section key={b.id} className={"content-block block-" + b.type}>
                   {!readOnly && (
-                    <div className="block-controls">
+                    <details className="options block-options"><summary aria-label="Atur blok" title="Atur blok"><GripVertical size={18}/></summary><div className="block-controls" onClick={e=>e.currentTarget.parentElement?.removeAttribute("open")}>
                       <span>{{ text: "Teks", image: "Gambar", gallery: "Galeri", diagram: "Diagram", callout: "Info", warning: "Peringatan", divider: "Pemisah" }[b.type]}</span>
                       <div className="block-desktop-actions">
                       <button
@@ -1069,7 +1093,7 @@ export default function Workspace({
                         <Trash2 size={13} />
                       </button>
                       </div>
-                    </div>
+                    </div></details>
                   )}
                   {"content" in b && (
                     <RichEditor
@@ -1257,7 +1281,7 @@ export default function Workspace({
                 <p className="muted">
                   {readOnly
                     ? "Halaman ini belum memiliki konten."
-                    : "Klik Tools untuk menambahkan konten."}
+                    : "Pilih Sisipkan untuk mulai menulis."}
                 </p>
               )}
               <div className="paper-footer">

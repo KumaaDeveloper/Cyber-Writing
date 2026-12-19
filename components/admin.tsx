@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import {
-  ArrowRight,
+  CalendarDays,
+  ArrowLeft, ArrowRight,
   ArrowUpRight,
   Layers,
   FileText,
@@ -35,7 +36,7 @@ import {
   statusLabel,
 } from "@/lib/model";
 import {
-  Brand,
+  ThemeSwitch, Brand,
   Button,
   Modal,
   Spinner,
@@ -87,7 +88,7 @@ export default function Admin() {
   const nav = [
     ["dashboard", LayoutDashboard, "Dashboard"],
     ["sessions", Layers, "Kelola sesi"],
-    ["starred", Star, "Tulisan berbintang"],
+    ["starred", Star, "Berbintang"],
     ["ai-reviews", Sparkles, "Pemeriksaan AI"],
     ["settings", Settings, "Pengaturan"],
   ] as const;
@@ -150,15 +151,10 @@ export default function Admin() {
             >
               <Menu />
             </button>
-            <span>Admin</span>
-            <ChevronRight size={13} />
-            <strong>
-              {nav.find((n) => n[0] === section)?.[2] || "Dashboard"}
-            </strong>
+            <Brand/>
+            <span className="admin-date"><CalendarDays size={16}/>{new Intl.DateTimeFormat("id-ID",{weekday:"long", day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"}).format(new Date())}</span>
           </div>
-          <span className="badge admin-account-badge">
-            <span className="green-dot" /> {auth.username}
-          </span>
+          <ThemeSwitch/>
         </header>
         <div className="admin-content">
           <ErrorBox message={error} />
@@ -205,7 +201,7 @@ function AdminLogin({
   return (
     <div className="plain-admin-login">
       <header>
-        <Brand />
+        <Brand /><ThemeSwitch/>
       </header>
       <main className="plain-login-form">
         <form
@@ -253,128 +249,82 @@ function AdminLogin({
   );
 }
 function Dashboard() {
-  const [stats, setStats] = useState<any>(null),
-    [recent, setRecent] = useState<any[]>([]),
-    [sessions, setSessions] = useState<SessionData[]>([]),
-    [error, setError] = useState("");
+  const [stats, setStats] = useState<any>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    const load = () => Promise.all([
-      api("admin/dashboard"),
-      api("admin/submissions"),
-      api("admin/sessions"),
-    ])
-      .then(([s, r, se]) => {
-        setStats(s);
-        setRecent(r.items.slice(0, 5));
-        setSessions(se);
-      })
-      .catch((e) => setError(errorText(e)));
+    let live = true, busy = false;
+    async function load() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const data = await api("admin/dashboard");
+        if (live) { setStats(data); setError(""); }
+      } catch (e) {
+        if (live) setError(errorText(e));
+      } finally { busy = false; }
+    }
     void load();
-    const timer = setInterval(() => void load(), 60000);
-    return () => clearInterval(timer);
+    const timer = setInterval(load,60000);
+    document.addEventListener("visibilitychange",load);
+    return () => {
+      live=false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",load);
+    };
   }, []);
-  const active = sessions.find((s) => sessionOpen(s));
-  return (
-    <>
-      <div className="admin-page-heading">
-        <div>
-          <h1>Dashboard</h1>
-        </div>
-        <Link className="btn primary" href="/admin/sessions/new">
-          <Plus size={16} /> Tambah sesi
-        </Link>
-      </div>
-      <ErrorBox message={error} />
-      <div className="stats-grid">
-        {[
-          ["submissions", "Tulisan", FileText],
-          ["writers", "Penulis", Users],
-          ["submitted", "Belum ditinjau", Clock],
-          ["starred", "Berbintang", Star],
-        ].map(([key, label, Icon]) => {
-          const I = Icon as typeof FileText;
-          return (
-            <div className="stat-card" key={String(key)}>
-              <div>
-                <span>{label as string}</span>
-                <I size={18} />
-              </div>
-              <strong>{stats ? stats[String(key)] : "—"}</strong>
-            </div>
-          );
-        })}
-      </div>
-      <div className="dashboard-grid">
-        <section className="dashboard-table">
-          <div className="card-heading">
-            <h3>Tulisan terbaru</h3>
-          </div>
-          {!stats && !error ? (
-            <Spinner />
-          ) : !recent.length ? (
-            <Empty title="Belum ada tulisan" />
-          ) : (
-            recent.map((r) => (
-              <Link
-                className="recent-item"
-                key={r.id}
-                href={"/admin/submissions/" + r.id}
-              >
-                <span className="recent-icon">
-                  <FileText size={19} />
-                </span>
-                <div>
-                  <strong>{r.title}</strong>
-                  <small>
-                    {r.name} · {r.theme_title}
-                  </small>
-                </div>
-                <span className="badge">{statusLabel[r.status]}</span>
-                <ChevronRight size={15} />
-              </Link>
-            ))
-          )}
+  const active = stats?.current_session;
+  const metrics = [
+    ["submissions","Tulisan",FileText],
+    ["writers","Penulis",Users],
+    ["submitted","Perlu ditinjau",Clock],
+    ["starred","Berbintang",Star],
+  ] as const;
+  return <div className="desk">
+    <div className="desk-heading">
+      <h1>Dashboard</h1>
+      <Link href="/admin/sessions/new" className="btn primary"><Plus size={17}/>Buat sesi</Link>
+    </div>
+    <ErrorBox message={error}/>
+    <dl className="desk-totals">
+      {metrics.map(([key,label,Icon])=><div key={key}>
+        <dt><Icon size={17}/>{label}</dt><dd>{stats?.[key] ?? "—"}</dd>
+      </div>)}
+    </dl>
+    {!stats ? (!error && <Spinner/>) : <div className="desk-columns">
+      <section className="desk-feed">
+        <h2>Tulisan terbaru</h2>
+        {!stats.recent?.length && <Empty title="Belum ada tulisan"/>}
+        {stats.recent?.map((row:{id:string;title:string;status:string;name:string;theme_title:string;is_starred:boolean})=>
+          <Link key={row.id} href={"/admin/submissions/"+row.id} className="desk-entry">
+            <span className="initials" aria-hidden="true">{row.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase()}</span>
+            <div><strong>{row.title}{row.is_starred && <Star size={13} aria-label="Berbintang" fill="currentColor"/>}</strong>
+              <small>{row.name} · {row.theme_title}</small></div>
+            <span className="entry-state" data-state={row.status}>{statusLabel[row.status]}</span>
+            <ChevronRight size={15}/>
+          </Link>)}
+      </section>
+      <aside className="desk-side">
+        <section className="desk-session">
+          <svg viewBox="0 0 140 100" aria-hidden="true">
+            <circle cx="89" cy="28" r="36" fill="var(--sun)"/>
+            {[0,1,2,3,4,5].map(i=><ellipse key={i} cx="89" cy="28" rx="78" ry="23" transform={"rotate("+(-32+i*9)+" 89 28)"} stroke="currentColor" strokeWidth=".9" fill="none"/>)}
+          </svg>
+          {active ? <>
+            <span className="live">Sesi aktif</span>
+            <h2>{active.title}</h2>
+            <div className="desk-meta">{active.theme_count} tema · Maks. {active.max_pages} halaman</div>
+            <div className="desk-meta"><CalendarDays size={15}/>{date(active.end_at)}</div>
+            <Link href={"/admin/sessions/"+active.id+"/submissions"}>Lihat tulisan <ArrowRight size={16}/></Link>
+          </> : <><h2>Belum ada sesi aktif</h2><Link href="/admin/sessions">Kelola sesi <ArrowRight size={16}/></Link></>}
         </section>
-        <section className="active-session-card">
-          <h3>Sesi aktif</h3>
-          {active ? (
-            <>
-              <h2>{active.title}</h2>
-              {active.description && <p>{active.description}</p>}
-              <span className="session-detail">
-                Berakhir {date(active.end_at)}
-              </span>
-              <span className="session-detail">
-                {active.max_pages} halaman · {active.themes.length} tema
-              </span>
-              <Link
-                href={`/admin/sessions/${active.id}/submissions`}
-                className="btn secondary"
-              >
-                Lihat tulisan
-              </Link>
-            </>
-          ) : (
-            <p className="no-active-session">Belum ada sesi aktif</p>
-          )}
-        </section>
-      </div>
-      <div className="metric-strip">
-        <span>
-          <strong>{stats?.sessions ?? "—"}</strong> Sesi
-        </span>
-        <span>
-          <strong>{stats?.active ?? "—"}</strong> Sesi aktif
-        </span>
-        <span>
-          <strong>{stats?.drafts ?? "—"}</strong> Draft
-        </span>
-        <span>
-          <strong>{stats?.reviewed ?? "—"}</strong> Diperiksa AI
-        </span>
-      </div>
-    </>
-  );
+        <details className="desk-summary">
+          <summary>Statistik lainnya</summary>
+          <p>{stats.sessions} sesi · {stats.active} aktif</p>
+          <p>{stats.drafts} draft · {stats.reviewed} diperiksa AI</p>
+        </details>
+      </aside>
+    </div>}
+  </div>;
 }
 const blankTheme = (): Theme => ({
   title: "",
@@ -385,6 +335,13 @@ const blankTheme = (): Theme => ({
 const localDate = (value: string) =>
   new Date(new Date(value).getTime() + 7 * 3600000).toISOString().slice(0, 16);
 function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
+  const router = useRouter();
+  function closeEditor(){
+    setEditing(null);
+    setError("");
+    if(autoCreate) router.replace("/admin/sessions");
+    window.scrollTo(0,0);
+  }
   const [sessions, setSessions] = useState<any[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -397,12 +354,14 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
       .catch((e) => setError(errorText(e)))
       .finally(() => setLoading(false));
   useEffect(() => {
+    if(autoCreate) return;
     void load();
-    const timer = setInterval(() => void load(), 60000);
+    const timer = setInterval(() => {if(!document.hidden) void load()}, 60000);
     return () => clearInterval(timer);
-  }, []);
+  }, [autoCreate]);
   useEffect(() => {
     if (autoCreate) create();
+    else setEditing(null);
   }, [autoCreate]);
   function create() {
     setError("");
@@ -416,115 +375,9 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
       themes: [blankTheme()],
     });
   }
-  return (
-    <>
-      <div className="admin-page-heading">
-        <div>
-          <h1>Sesi penulisan</h1>
-        </div>
-        <Button onClick={create}>
-          <Plus size={16} /> Tambah sesi
-        </Button>
-      </div>
-      <ErrorBox message={error} />
-      {loading ? (
-        <Spinner />
-      ) : !sessions.length ? (
-        <Empty title="Belum Ada Sesi Penulisan" />
-      ) : (
-        <div className="session-grid">
-          {sessions.map((s) => {
-            const state = sessionOpen(s)
-              ? "open"
-              : s.status === "closed" || new Date(s.end_at) < new Date()
-                ? "closed"
-                : "scheduled";
-            return (
-              <article className="session-card" key={s.id}>
-                <div className="card-heading">
-                  <span className={"badge " + state}>{statusLabel[state]}</span>
-                  <div>
-                    <button
-                      className="icon-button"
-                      aria-label={"Edit " + s.title}
-                      onClick={() => {
-                        setError("");
-                        setEditing({
-                          ...s,
-                          start_at: localDate(s.start_at),
-                          end_at: localDate(s.end_at),
-                        });
-                      }}
-                    >
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={"Hapus " + s.title}
-                      onClick={() => setRemove(s)}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-                <h2>{s.title}</h2>
-                <p>{s.description}</p>
-                <dl className="session-dates">
-                  <div>
-                    <dt>Mulai</dt>
-                    <dd>{date(s.start_at)}</dd>
-                  </div>
-                  <div>
-                    <dt>Berakhir</dt>
-                    <dd>{date(s.end_at)}</dd>
-                  </div>
-                </dl>
-                <div className="session-themes">
-                  {s.themes.map((t: Theme) => (
-                    <span key={t.id}>{t.title}</span>
-                  ))}
-                </div>
-                <div className="session-card-bottom">
-                  <span>
-                    {s.count} tulisan · Maks. {s.max_pages} halaman
-                  </span>
-                  <Link
-                    className="btn ghost"
-                    href={`/admin/sessions/${s.id}/submissions`}
-                  >
-                    Lihat tulisan
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    onClick={async () => {
-                      try {
-                        await api("admin/sessions/" + s.id, "PATCH", {
-                          status: s.status !== "closed" && state !== "closed" ? "closed" : "open",
-                        });
-                        await load();
-                      } catch (e) {
-                        setError(errorText(e));
-                      }
-                    }}
-                  >
-                    {s.status !== "closed" && state !== "closed" ? "Tutup sesi" : "Buka sesi"}{" "}
-                    <ArrowRight size={13} />
-                  </Button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-      <Modal
-        open={!!editing}
-        onOpenChange={(v) => {
-          if (!v) setEditing(null);
-        }}
-        title={editing?.id ? "Edit sesi penulisan" : "Buat sesi penulisan"}
-        description="Waktu menggunakan WIB. Sesi otomatis mengikuti jadwal yang ditentukan."
-      >
-        {editing && (
+  if(editing) return <div className="session-builder">
+    <button className="return-link" onClick={closeEditor}><ArrowLeft size={16}/>Kelola sesi</button>
+    <div className="desk-heading"><h1>{editing.id ? "Edit sesi" : "Buat sesi"}</h1></div>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -541,8 +394,8 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                   editing.id ? "PUT" : "POST",
                   body,
                 );
-                setEditing(null);
-                await load();
+                closeEditor();
+                if (!autoCreate) await load();
               } catch (e) {
                 setError(errorText(e));
               } finally {
@@ -550,11 +403,14 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
               }
             }}
           >
+            <div className="session-fields">
+            <section>
+            <h2>Detail sesi</h2>
             <label>
               Nama sesi
               <input
                 required
-                value={editing.title}
+                placeholder="Nama sesi penulisan" value={editing.title}
                 maxLength={150}
                 onChange={(e) =>
                   setEditing({ ...editing, title: e.target.value })
@@ -564,7 +420,7 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
             <label>
               Deskripsi
               <textarea
-                value={editing.description}
+                placeholder="Gambaran singkat sesi" value={editing.description}
                 onChange={(e) =>
                   setEditing({ ...editing, description: e.target.value })
                 }
@@ -625,7 +481,8 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                 </select>
               </label>
             </div>
-            <h3>Tema penulisan ({editing.themes.length})</h3>
+            </section>
+            <section><h2>Tema penulisan</h2>
             {editing.themes.map((t: Theme, i: number) => (
               <fieldset className="theme-form" key={i}>
                 <legend>Tema {i + 1}</legend>
@@ -633,7 +490,7 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                   Judul
                   <input
                     required
-                    value={t.title}
+                    placeholder="Judul tema" value={t.title}
                     onChange={(e) =>
                       setEditing({
                         ...editing,
@@ -647,7 +504,7 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                 <label>
                   Deskripsi
                   <textarea
-                    value={t.description}
+                    placeholder="Apa yang perlu dibahas?" value={t.description}
                     onChange={(e) =>
                       setEditing({
                         ...editing,
@@ -661,7 +518,7 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                 <label>
                   Petunjuk penulisan
                   <textarea
-                    value={t.instructions}
+                    placeholder="Arahan untuk penulis" value={t.instructions}
                     onChange={(e) =>
                       setEditing({
                         ...editing,
@@ -721,12 +578,13 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
                 <Plus size={14} /> Tambah tema
               </Button>
             }
+            </section></div>
             <ErrorBox message={error} />
-            <div className="form-bottom">
+            <div className="session-save">
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setEditing(null)}
+                onClick={closeEditor}
               >
                 Batal
               </Button>
@@ -735,8 +593,107 @@ function Sessions({ autoCreate = false }: { autoCreate?: boolean }) {
               </Button>
             </div>
           </form>
-        )}
-      </Modal>
+  </div>;
+  if(autoCreate) return <Spinner/>;
+  return (
+    <>
+      <div className="desk-heading">
+        <div>
+          <h1>Kelola sesi</h1>
+        </div>
+        <Link className="btn primary" href="/admin/sessions/new"><Plus size={16}/>Buat sesi</Link>
+      </div>
+      <ErrorBox message={error} />
+      {loading ? (
+        <Spinner />
+      ) : !sessions.length ? (
+        <Empty title="Belum Ada Sesi Penulisan" />
+      ) : (
+        <div className="session-shelf">
+          {sessions.map((s) => {
+            const state = sessionOpen(s)
+              ? "open"
+              : s.status === "closed" || new Date(s.end_at) < new Date()
+                ? "closed"
+                : "scheduled";
+            return (
+              <article className="session-tile" data-state={state} key={s.id}>
+                <div className="tile-heading">
+                  <span className="entry-state" data-state={state}>{statusLabel[state]}</span>
+                  <div>
+                    <button
+                      className="icon-button"
+                      aria-label={"Edit " + s.title}
+                      onClick={() => {
+                        setError("");
+                        window.scrollTo(0,0);
+                        setEditing({
+                          ...s,
+                          start_at: localDate(s.start_at),
+                          end_at: localDate(s.end_at),
+                        });
+                      }}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      className="icon-button"
+                      aria-label={"Hapus " + s.title}
+                      onClick={() => setRemove(s)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+                <h2>{s.title}</h2>
+                {s.description && <p>{s.description}</p>}
+                <dl className="session-dates">
+                  <div>
+                    <dt>Mulai</dt>
+                    <dd>{date(s.start_at)}</dd>
+                  </div>
+                  <div>
+                    <dt>Berakhir</dt>
+                    <dd>{date(s.end_at)}</dd>
+                  </div>
+                </dl>
+                <div className="session-themes">
+                  {s.themes.map((t: Theme) => (
+                    <span key={t.id}>{t.title}</span>
+                  ))}
+                </div>
+                <div className="tile-bottom">
+                  <span>
+                    {s.count} tulisan · Maks. {s.max_pages} halaman
+                  </span>
+                  <Link
+                    className="btn ghost"
+                    href={`/admin/sessions/${s.id}/submissions`}
+                  >
+                    Lihat tulisan <ArrowRight size={15}/>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    onClick={async () => {
+                      try {
+                        await api("admin/sessions/" + s.id, "PATCH", {
+                          status: s.status !== "closed" && state !== "closed" ? "closed" : "open",
+                        });
+                        await load();
+                      } catch (e) {
+                        setError(errorText(e));
+                      }
+                    }}
+                  >
+                    {s.status !== "closed" && state !== "closed" ? "Tutup sesi" : "Buka sesi"}{" "}
+
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
       <Modal
         open={!!remove}
         onOpenChange={() => setRemove(null)}
@@ -817,7 +774,7 @@ function SubmissionList({
         .finally(() => {
           if (active) setLoading(false);
         });
-    }, 200);
+    }, q ? 200 : 0);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -833,7 +790,8 @@ function SubmissionList({
   ];
   return (
     <>
-      <div className="admin-page-heading">
+      {fixedSession && <Link className="return-link" href="/admin/sessions"><ArrowLeft size={16}/>Kelola sesi</Link>}
+      <div className="desk-heading manuscripts-title">
         <div>
           <h1>
             {starred
@@ -847,11 +805,11 @@ function SubmissionList({
         <span className="count-pill">{total} tulisan</span>
       </div>
       <ErrorBox message={error} />
-      <div className="filters">
+      <div className="manuscript-filters">
         <label className="search-input">
           <Search size={17} />
           <input
-            placeholder="Cari nama atau NIM..."
+            aria-label="Cari nama atau NIM" placeholder="Cari nama atau NIM"
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -913,66 +871,15 @@ function SubmissionList({
           Tulisan yang sesuai filter akan tampil di sini.
         </Empty>
       ) : (
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                {[
-                  "Penulis / Tulisan",
-                  "Keanggotaan",
-                  "Tema / Sesi",
-                  "Halaman",
-                  "Status",
-                  "AI Review",
-                  "Diperbarui",
-                  "Aksi",
-                ].map((c) => (
-                  <th key={c}>{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link
-                      className="table-title"
-                      href={"/admin/submissions/" + r.id}
-                    >
-                      {r.title}
-                    </Link>
-                    <span>{r.name}</span>
-                    <small>{r.nim}</small>
-                  </td>
-                  <td>
-                    {r.membership_status}
-                    <small>{r.department || "—"}</small>
-                  </td>
-                  <td>
-                    {r.theme_title}
-                    <small>{r.session_title}</small>
-                  </td>
-                  <td>{r.pages}</td>
-                  <td>
-                    <span className={"badge " + r.status}>
-                      {statusLabel[r.status]}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="badge">
-                      {r.ai_status || "Belum dicek"}
-                    </span>
-                    {r.ai_status && <small>{r.ai_checked_pages}/{r.pages} halaman diperiksa</small>}
-                    {r.ai_status && (r.ai_version !== r.content_version || r.ai_checked_pages !== r.pages) && (
-                      <small className="field-error">Periksa status tiap halaman</small>
-                    )}
-                  </td>
-                  <td>
-                    <small>{date(r.updated_at)}</small>
-                  </td>
-                  <td>
-                    <div className="table-actions">
-                      <button
+        <div className="manuscripts">
+          {items.map(r=><article key={r.id} className="manuscript">
+            <span className="initials" aria-hidden="true">{r.name.trim().split(/\s+/).slice(0,2).map((part:string)=>part[0]).join("").toUpperCase()}</span>
+            <Link className="manuscript-link" href={"/admin/submissions/"+r.id}>
+              <strong>{r.title}</strong>
+              <small>{r.name} · {r.theme_title}</small>
+            </Link>
+            <span className="entry-state" data-state={r.status}>{statusLabel[r.status]}</span>
+            <div className="manuscript-tools">                      <button
                         className="icon-button"
                         aria-label={
                           r.is_starred ? "Hapus bintang" : "Bintangi tulisan"
@@ -1002,12 +909,14 @@ function SubmissionList({
                       >
                         <Trash2 size={16} />
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+</div>
+            <details open={ai || undefined}>
+              <summary>{r.pages} halaman · {date(r.updated_at)}</summary>
+              <div>{r.nim} · {r.membership_status} {r.department} · {r.session_title}</div>
+              <div>Pemeriksaan AI · {r.ai_status || "Belum dicek"} {r.ai_status && <span>({r.ai_checked_pages}/{r.pages} halaman)</span>}</div>
+              {r.ai_status && (r.ai_version !== r.content_version || r.ai_checked_pages !== r.pages) && <small className="field-error">Periksa status tiap halaman</small>}
+            </details>
+          </article>)}
         </div>
       )}
       <div className="pagination">

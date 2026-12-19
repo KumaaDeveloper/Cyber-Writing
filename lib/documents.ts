@@ -18,26 +18,18 @@ export async function getDocument(
   e: Executor = db(),
 ): Promise<DocumentData & Record<string, any>> {
   const [s] = await rows(
-    sql`SELECT s.owner_hash,s.id,s.title,s.status,s.is_starred,s.content_version,s.submitted_at,s.updated_at,s.session_id,s.theme_id,w.name,w.nim,w.email,w.membership_status,w.department,t.title AS theme_title,t.instructions,ws.title AS session_title,ws.status AS session_status,ws.start_at,ws.end_at,ws.max_pages FROM submissions s JOIN writers w ON w.id=s.writer_id JOIN session_themes t ON t.id=s.theme_id JOIN writing_sessions ws ON ws.id=s.session_id WHERE s.id=${id}`,
+    sql`SELECT now() AS server_now,s.owner_hash,s.id,s.title,s.status,s.is_starred,s.content_version,s.submitted_at,s.updated_at,s.session_id,s.theme_id,w.name,w.nim,w.email,w.membership_status,w.department,t.title AS theme_title,t.instructions,ws.title AS session_title,ws.status AS session_status,ws.start_at,ws.end_at,ws.max_pages FROM submissions s JOIN writers w ON w.id=s.writer_id JOIN session_themes t ON t.id=s.theme_id JOIN writing_sessions ws ON ws.id=s.session_id WHERE s.id=${id}`,
     e,
   );
   if (!s) fail(404, "Tulisan tidak ditemukan.");
-  const [clock] = await rows(sql`SELECT now() AS server_now`, e);
-  if (draftExpired(s as any, new Date(clock.server_now))) fail(410, "Draft dihapus otomatis setelah 24 jam tanpa perubahan.");
-  const pages = await rows<Page>(
-    sql`SELECT id,title,content_json AS blocks FROM submission_pages WHERE submission_id=${id} ORDER BY page_number`,
-    e,
-  );
-  const refs = await rows<DocumentData["references"][number]>(
-    sql`SELECT id,title,url,publisher,to_char(accessed_at,'YYYY-MM-DD') AS accessed_at FROM submission_references WHERE submission_id=${id}`,
-    e,
-  );
-  const notes = await rows(
-    sql`SELECT id,page_id,note,created_at FROM admin_notes WHERE submission_id=${id} ORDER BY created_at DESC`,
-    e,
-  );
-  const access = await writerAccess(s.owner_hash, s.nim, e);
-  const { owner_hash, ...publicFields } = s;
+  if (draftExpired(s as any, new Date(s.server_now))) fail(410, "Draft dihapus otomatis setelah 24 jam tanpa perubahan.");
+  const [pages, refs, notes, access] = await Promise.all([
+    rows<Page>(sql`SELECT id,title,content_json AS blocks FROM submission_pages WHERE submission_id=${id} ORDER BY page_number`, e),
+    rows<DocumentData["references"][number]>(sql`SELECT id,title,url,publisher,to_char(accessed_at,'YYYY-MM-DD') AS accessed_at FROM submission_references WHERE submission_id=${id}`, e),
+    rows(sql`SELECT id,page_id,note,created_at FROM admin_notes WHERE submission_id=${id} ORDER BY created_at DESC`, e),
+    writerAccess(s.owner_hash, s.nim, e),
+  ]);
+  const { owner_hash, server_now, ...publicFields } = s;
   const sessionAvailable = sessionOpen({
     status: s.session_status,
     start_at: s.start_at,

@@ -50,6 +50,7 @@ export default function RichEditor({
   onActivate?: (editor: Editor) => void;
   onReady?: (editor: Editor) => void;
 }) {
+  const emitted = useRef<unknown>(null);
   const change = useRef(onChange);
   change.current = onChange;
   const activate = useRef(onActivate);
@@ -78,7 +79,11 @@ export default function RichEditor({
     ],
     content: content as JSONContent,
     editable: !readOnly,
-    onUpdate: ({ editor }) => change.current(editor.getJSON()),
+    onUpdate: ({ editor }) => {
+      const json = editor.getJSON();
+      emitted.current = json;
+      change.current(json);
+    },
     onFocus: ({ editor }) => activate.current?.(editor),
   });
   useEffect(() => {
@@ -88,6 +93,8 @@ export default function RichEditor({
     editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
   useEffect(() => {
+    if (content === emitted.current) return;
+    emitted.current = null;
     if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(content))
       editor.commands.setContent(content as JSONContent, { emitUpdate: false });
   }, [content, editor]);
@@ -124,9 +131,9 @@ export default function RichEditor({
   );
 }
 function SelectedTableActions({ editor }: { editor: Editor }) {
-  const [, render] = useState(0);
+  const [insideTable, setInsideTable] = useState(false);
   useEffect(() => {
-    const refresh = () => render((v) => v + 1);
+    const refresh = () => setInsideTable(!editor.isDestroyed && editor.isFocused && editor.isActive("table"));
     editor.on("transaction", refresh);
     editor.on("focus", refresh);
     editor.on("blur", refresh);
@@ -136,7 +143,7 @@ function SelectedTableActions({ editor }: { editor: Editor }) {
       editor.off("blur", refresh);
     };
   }, [editor]);
-  if (editor.isDestroyed || !editor.isEditable || !editor.isFocused || !editor.isActive("table")) return null;
+  if (editor.isDestroyed || !editor.isEditable || !insideTable) return null;
   return <div className="selected-table-actions" role="toolbar" aria-label="Tabel dipilih">
     <span>Tabel dipilih</span>
     <button type="button" aria-label="Hapus tabel dipilih"

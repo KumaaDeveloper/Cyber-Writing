@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Plus, CaseSensitive, X } from "lucide-react";
 
 export function ToolMenu({ label = "Tools", variant = "insert", children }: {
   label?: string;
@@ -35,7 +35,7 @@ export function ToolMenu({ label = "Tools", variant = "insert", children }: {
       aria-label={label} aria-expanded={open} aria-controls={id}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => setOpen((value) => !value)}>
-      <SlidersHorizontal size={15} />{label}<ChevronDown size={13} />
+      {variant==="insert"? <><Plus size={17}/>{label}</> : <CaseSensitive size={21}/>} 
     </button>
     {open && <section id={id} className="tool-menu-panel" aria-label={label}>
       <div className="tool-group-heading"><strong>{variant === "insert" ? "Tambah konten" : "Format teks"}</strong>

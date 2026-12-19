@@ -4,6 +4,7 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "./globals.css";
+import "./editorial.css";
 export const metadata: Metadata = {
   title: "CYWRITE — KSM Cyber Security UPNVJ",
   description:
@@ -18,7 +19,8 @@ export const metadata: Metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{__html:`(function(){var theme=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';try{theme=localStorage.getItem('cw-theme')||theme}catch{}document.documentElement.dataset.theme=theme})()`}}/></head>
       <body>{children}</body>
     </html>
   );

@@ -1,6 +1,7 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X, ArrowUpRight, ShieldCheck, LoaderCircle } from "lucide-react";
+import { Sun, Moon, X, ArrowUpRight, ShieldCheck, LoaderCircle } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -47,11 +48,18 @@ export function Modal({
     </Dialog.Root>
   );
 }
+export function ThemeSwitch(){
+  return <button type="button" className="theme-switch" aria-label="Ganti tema terang atau gelap" title="Ganti tema" onClick={()=>{
+    const root=document.documentElement;
+    root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";
+    try{localStorage.setItem("cw-theme",root.dataset.theme)}catch{}
+  }}><Sun size={19}/><Moon size={19}/></button>
+}
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link href="/" className="brand">
       <span className="brand-symbol">
-        <img src="/cyber-mark-v2.png" alt="Logo KSM Cyber Security" />
+        <Image width={38} height={38} loading="eager" src="/cyber-mark-v2.png" alt="Logo KSM Cyber Security" />
       </span>
       {!compact && (
         <span>
