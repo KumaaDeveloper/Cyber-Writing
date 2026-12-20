@@ -1,16 +1,18 @@
+/* Keep the same content edges with or without a vertical scrollbar. */
+html:has(.public-page) { scrollbar-gutter: stable; }
 .public-page.journal,
-.public-page.journal:has(.simple-home) {
-  width: 100%;
-  max-width: 1480px;
-  padding: 0 clamp(22px, 5.6vw, 84px);
-  margin: auto;
+.public-page.public-page:has(.simple-home) {
+  width: 90%;
+  max-width: 1200px;
+  padding: 0;
+  margin-inline: auto;
 }
 .journal > main {
   flex: 1;
   min-width: 0;
 }
 .public-page.journal > header,
-.public-page.journal:has(.simple-home) > header {
+.public-page.public-page:has(.simple-home) > header {
   height: 82px;
   display: flex;
   align-items: center;
@@ -61,17 +63,17 @@
 }
 .journal .journal-intro {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: 1.13fr 1fr;
   min-height: 0;
-  padding: 32px 4% 36px 0;
+  padding: 38px 0 40px;
   gap: 20px;
   border-bottom: 1px solid var(--border);
 }
 .journal .journal-intro .ink {
   width: 100%;
-  max-width: 370px;
+  max-width: 478px;
   justify-self: center;
-  aspect-ratio: 1;
+  aspect-ratio: 5/4;
 }
 .journal .journal-intro h1,
 .archive-top h1,
@@ -518,7 +520,7 @@ figcaption {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .journal .journal-intro .ink {
-    max-width: 300px;
+    max-width: 360px;
   }
 }
 @media (max-width: 800px) {
@@ -534,7 +536,7 @@ figcaption {
   .journal .journal-intro .ink {
     grid-area: 1/2;
     width: 100%;
-    max-width: 280px;
+    max-width: 310px;
   }
   .journal .journal-intro h1 {
     font-size: clamp(40px, 7.4vw, 58px);
@@ -546,7 +548,7 @@ figcaption {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .public-page.journal > header,
-  .public-page.journal:has(.simple-home) > header {
+  .public-page.public-page:has(.simple-home) > header {
     gap: 12px;
     height: 70px;
   }
@@ -556,10 +558,7 @@ figcaption {
   }
 }
 @media (max-width: 650px) {
-  .public-page.journal,
-  .public-page.journal:has(.simple-home) {
-    padding: 0 5%;
-  }
+
   .journal > header nav a:first-child,
   .journal > header .brand small {
     display: none !important;
@@ -577,7 +576,7 @@ figcaption {
     height: 36px;
   }
   .journal .journal-intro {
-    grid-template-columns: 1.25fr 1fr;
+    grid-template-columns: 1.13fr 1fr;
     gap: 4px;
     padding: 28px 0;
   }
@@ -656,7 +655,7 @@ figcaption {
 }
 @media (max-width: 370px) {
   .public-page.journal > header,
-  .public-page.journal:has(.simple-home) > header {
+  .public-page.public-page:has(.simple-home) > header {
     gap: 8px;
   }
   .journal .write-link svg {
@@ -711,4 +710,71 @@ figcaption {
   .story-section .story-grid {
     overscroll-behavior-x: contain;
   }
+}
+
+
+.simple-home .painted-hero {
+  aspect-ratio: 5/4;
+  animation: none;
+}
+.painted-hero .cyber-art-float {
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  animation-delay: 1.45s;
+}
+:root[data-theme=dark] .painted-hero .cyber-art-image {filter:none}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (mask-image: url("/brush-steps.webp")) {
+    .painted-hero .cyber-art-image:not(.paint-ready) {animation:cw-wait 2.5s step-end backwards}
+    .painted-hero .paint-ready,
+    .public-page > header .brand-symbol {
+      mask-size:800% 500%;
+      mask-repeat:no-repeat;
+      animation:cw-brush 1.48s step-end backwards, cw-unmask 1.48s step-end backwards;
+    }
+    .public-page > header .brand-symbol {animation-duration:.85s}
+    @keyframes cw-wait {from{opacity:0}to{opacity:1}}
+    @keyframes cw-unmask {from{mask-image:url("/brush-steps.webp")}to{mask-image:none}}
+  }
+}
+@keyframes cw-brush {
+  0.0000% {mask-position: 0.00000% 0%;}
+  2.5641% {mask-position: 14.28571% 0%;}
+  5.1282% {mask-position: 28.57143% 0%;}
+  7.6923% {mask-position: 42.85714% 0%;}
+  10.2564% {mask-position: 57.14286% 0%;}
+  12.8205% {mask-position: 71.42857% 0%;}
+  15.3846% {mask-position: 85.71429% 0%;}
+  17.9487% {mask-position: 100.00000% 0%;}
+  20.5128% {mask-position: 0.00000% 25%;}
+  23.0769% {mask-position: 14.28571% 25%;}
+  25.6410% {mask-position: 28.57143% 25%;}
+  28.2051% {mask-position: 42.85714% 25%;}
+  30.7692% {mask-position: 57.14286% 25%;}
+  33.3333% {mask-position: 71.42857% 25%;}
+  35.8974% {mask-position: 85.71429% 25%;}
+  38.4615% {mask-position: 100.00000% 25%;}
+  41.0256% {mask-position: 0.00000% 50%;}
+  43.5897% {mask-position: 14.28571% 50%;}
+  46.1538% {mask-position: 28.57143% 50%;}
+  48.7179% {mask-position: 42.85714% 50%;}
+  51.2821% {mask-position: 57.14286% 50%;}
+  53.8462% {mask-position: 71.42857% 50%;}
+  56.4103% {mask-position: 85.71429% 50%;}
+  58.9744% {mask-position: 100.00000% 50%;}
+  61.5385% {mask-position: 0.00000% 75%;}
+  64.1026% {mask-position: 14.28571% 75%;}
+  66.6667% {mask-position: 28.57143% 75%;}
+  69.2308% {mask-position: 42.85714% 75%;}
+  71.7949% {mask-position: 57.14286% 75%;}
+  74.3590% {mask-position: 71.42857% 75%;}
+  76.9231% {mask-position: 85.71429% 75%;}
+  79.4872% {mask-position: 100.00000% 75%;}
+  82.0513% {mask-position: 0.00000% 100%;}
+  84.6154% {mask-position: 14.28571% 100%;}
+  87.1795% {mask-position: 28.57143% 100%;}
+  89.7436% {mask-position: 42.85714% 100%;}
+  92.3077% {mask-position: 57.14286% 100%;}
+  94.8718% {mask-position: 71.42857% 100%;}
+  97.4359% {mask-position: 85.71429% 100%;}
+  100.0000% {mask-position: 100.00000% 100%;}
 }

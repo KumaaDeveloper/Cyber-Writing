@@ -1,25 +1,25 @@
+"use client";
 import Image from "next/image";
+import { useState } from "react";
 
-// Decorative cybersecurity frontispiece. Motion is handled by the stylesheet.
 export function Ink() {
+  const [ready, setReady] = useState(false);
   return (
-    <div className="ink cyber-art" aria-hidden="true">
+    <div className="ink cyber-art painted-hero" aria-hidden="true">
       <div className="cyber-art-float">
         <Image
-          className="cyber-art-image"
-          src="/cyber-hero.webp"
+          className={"cyber-art-image" + (ready ? " paint-ready" : "")}
+          src="/cyber-brush.webp"
           alt=""
-          width={1000}
-          height={1000}
+          width={1120}
+          height={896}
+          onLoad={() => setReady(true)}
           unoptimized
           loading="eager"
           fetchPriority="high"
           draggable={false}
         />
       </div>
-      <span className="cyber-signal cyber-signal-one" />
-      <span className="cyber-signal cyber-signal-two" />
-      <span className="cyber-signal cyber-signal-three" />
     </div>
   );
 }
