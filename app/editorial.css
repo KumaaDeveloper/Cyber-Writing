@@ -29,9 +29,27 @@
 .public-page .brand small,.workspace .brand small{display:none}
 .simple-home{min-height:0;flex:1;display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:3%;padding:60px 0}
 .ink{grid-column:2;grid-row:1;width:100%;max-width:510px;overflow:visible}
+.cyber-art{position:relative;aspect-ratio:500/440;isolation:isolate;pointer-events:none}
+.cyber-art-float{position:absolute;inset:0;display:grid;place-items:center}
+.cyber-art-image{display:block;width:100%;height:100%;object-fit:contain;user-select:none}
+:root[data-theme=dark] .cyber-art-image{filter:drop-shadow(0 0 1px #fff5)}
+.cyber-signal{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 4px color-mix(in srgb,var(--sun) 18%,transparent)}
+.cyber-signal-one{top:16%;left:14%}
+.cyber-signal-two{top:23%;right:9%}
+.cyber-signal-three{bottom:14%;right:18%;width:5px;height:5px}
 @media(prefers-reduced-motion:no-preference){
- .ink-line{stroke-dasharray:650;animation:draw 1.25s ease-out}
- @keyframes draw{from{stroke-dashoffset:650}to{stroke-dashoffset:0}}
+ .simple-home .cyber-art{animation:cyber-hero-enter .95s cubic-bezier(.22,1,.36,1) both}
+ .cyber-art-float{animation:cyber-hero-float 6.5s 1s ease-in-out infinite}
+ .cyber-signal{animation:cyber-signal-pulse 3.2s ease-in-out infinite}
+ .cyber-signal-two{animation-delay:.9s}
+ .cyber-signal-three{animation-delay:1.7s}
+ .simple-home .simple-session{animation:cyber-copy-enter .75s cubic-bezier(.22,1,.36,1) both}
+ .simple-home .simple-session>p{animation:cyber-copy-enter .8s .12s cubic-bezier(.22,1,.36,1) both}
+ .simple-home .simple-session>.session-actions,.simple-home .simple-session>.btn{animation:cyber-copy-enter .7s .15s cubic-bezier(.22,1,.36,1) both}
+ @keyframes cyber-hero-enter{from{opacity:0;transform:translateY(20px) scale(.94)}to{opacity:1;transform:none}}
+ @keyframes cyber-copy-enter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+ @keyframes cyber-hero-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+ @keyframes cyber-signal-pulse{0%,100%{opacity:.5;transform:scale(.85)}50%{opacity:1;transform:scale(1.25)}}
 }
 .simple-home .simple-session{grid-area:1/1;justify-self:start;padding:0;border:0;max-width:none;background:none;gap:22px;min-width:0}
 .live{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:600;letter-spacing:.17em;text-transform:uppercase}
