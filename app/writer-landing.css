@@ -1,0 +1,154 @@
+/* Match the public journal shell; focus solely on the writing session. */
+.public-page.writer-entry-page {
+  width: 90%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 0;
+  min-height: 100dvh;
+}
+.writer-entry-page > header {
+  height: 82px;
+  min-height: 82px;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.writer-entry-page .writer-entry-nav {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  gap: 28px;
+  margin-right: 12px;
+  font: 500 14px/1.3 Inter, sans-serif;
+  color: var(--muted);
+}
+.writer-entry-nav a, .writer-entry-nav span {
+  position: relative;
+  padding: 12px 0;
+  color: inherit;
+}
+.writer-entry-nav a:hover, .writer-entry-nav [aria-current="page"] {color: var(--text);}
+.writer-entry-nav [aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--sun);
+}
+.writer-entry {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(32px, 5.5vh, 52px);
+  padding: clamp(54px, 8vh, 100px) 0 clamp(76px, 12vh, 140px);
+  min-width: 0;
+}
+.writer-entry-heading {
+  width: 100%;
+  text-align: center;
+}
+.writer-entry-heading h1 {
+  margin: 0;
+  font: 500 clamp(57px, 7.2vw, 104px)/.97 var(--serif);
+  letter-spacing: -.065em;
+  color: var(--text);
+}
+.writer-entry-heading h1 i {color: var(--sun);font-style: normal;}
+.writer-entry-panel {
+  width: min(100%, 620px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 22px;
+  padding: 30px 36px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 12px 38px color-mix(in srgb, var(--text) 3%, transparent);
+}
+.writer-entry-info {width: 100%;min-width: 0;}
+.writer-entry-info h2 {
+  font: 500 clamp(25px, 2.5vw, 32px)/1.15 var(--serif);
+  letter-spacing: -.038em;
+  color: var(--text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.writer-entry-date {
+  color: var(--muted);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 10px;
+}
+.writer-entry-date svg {flex: none;}
+.writer-entry-details {
+  margin: 10px auto 0;
+  color: var(--muted);
+  font: 400 13px/1.6 Inter, sans-serif;
+  max-width: 470px;
+}
+.writer-entry-details summary {cursor: pointer;}
+.writer-entry-details p {margin-top: 8px;overflow-wrap: anywhere;}
+.writer-entry-notice {font-size: 13px;color: var(--red);overflow-wrap: anywhere;}
+.writer-entry-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
+}
+.writer-entry-actions .btn, .writer-entry-read {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  border-radius: 30px;
+  padding: 12px 22px;
+  font: 600 14px/1.3 Inter, sans-serif;
+  text-align: center;
+}
+.writer-entry-actions .btn svg, .writer-entry-read svg {flex: none;transition: transform .2s ease;}
+.writer-entry-actions a:hover svg, .writer-entry-actions button:hover:not(:disabled) svg {transform: translateX(3px);}
+.writer-entry-read:not(.btn):hover {color: var(--red);}
+.writer-entry-panel > .loading {min-height: 100px;}
+.writer-entry-page > footer.colophon {border-top: 1px solid var(--border);font-size: 12px;}
+@media (max-width: 900px) {
+  .writer-entry-page > header {height: 70px;min-height: 70px;gap: 12px;}
+  .writer-entry-page .writer-entry-nav {gap: 15px;margin-right: 0;}
+}
+@media (max-width: 650px) {
+  .writer-entry-page > header .brand small,
+  .writer-entry-nav a:first-child {display: none !important;}
+  .writer-entry-page .writer-entry-nav {font-size: 13px;}
+  .writer-entry-page .theme-switch {width: 36px;height: 36px;}
+  .writer-entry {padding: 50px 0 75px;gap: 30px;}
+  .writer-entry-heading h1 {font-size: clamp(47px, 12vw, 70px);}
+  .writer-entry-panel {padding: 27px 20px;gap: 20px;}
+  .writer-entry-page > footer.colophon {gap: 12px;}
+}
+@media (max-width: 370px) {
+  .writer-entry-page > header {gap: 8px;}
+  .writer-entry-page > header .brand-symbol {width: 30px !important;height: 30px !important;}
+  .writer-entry-page > header .brand {font-size: 13px !important;}
+  .writer-entry-heading h1 {font-size: 43px;}
+  .writer-entry-panel {padding: 24px 15px;}
+  .writer-entry-info h2 {font-size: 25px;}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .writer-entry-heading {animation: writer-reveal .7s cubic-bezier(.22,1,.36,1) both;}
+  .writer-entry-panel {animation: writer-reveal .7s .12s cubic-bezier(.22,1,.36,1) both;}
+  @keyframes writer-reveal {
+    from {opacity: 0;transform: translateY(14px);}
+    to {opacity: 1;transform: translateY(0);}
+  }
+}

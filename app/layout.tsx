@@ -6,6 +6,7 @@ import "@fontsource/inter/700.css";
 import "./globals.css";
 import "./editorial.css";
 import "./journal.css";
+import "./writer-landing.css";
 export const metadata: Metadata = {
   title: "CYWRITE — KSM Cyber Security UPNVJ",
   description:

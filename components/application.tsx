@@ -1,6 +1,5 @@
 "use client";
 import { Journal } from "./journal";
-import { Ink } from "./ink";
 import { CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -203,48 +202,69 @@ function WriterStart({ step }: { step: number }) {
     }
   }
   return (
-    <div className="public-page">
+    <div className={step === 0 ? "public-page writer-entry-page" : "public-page"}>
       <header>
-        <Brand /><ThemeSwitch/>
+        <Brand />
+        {!step && (
+          <nav className="writer-entry-nav" aria-label="Navigasi utama">
+            <Link href="/">Beranda</Link>
+            <Link href="/artikel">Artikel</Link>
+            <span aria-current="page">Tulis</span>
+          </nav>
+        )}
+        <ThemeSwitch />
       </header>
       {!step ? (
-        <main className="simple-home">
-          <Ink/>
-          <section className="simple-session">
-            <h1>Tulis tentang<br/>dunia siber<i>.</i></h1>
-            <p>Bagikan pengetahuan dan pengalamanmu seputar keamanan siber. Pilih tema dari pengurus, lalu tulis dengan gayamu sendiri.</p>
-            {loading ? <small role="status">Memuat sesi…</small> : session ? (
+        <main className="writer-entry">
+          <div className="writer-entry-heading">
+            <h1>Tulis tentang<br />dunia siber<i>.</i></h1>
+          </div>
+          <section className="writer-entry-panel" aria-label="Sesi penulisan" aria-busy={loading}>
+            {loading ? (
+              <Spinner />
+            ) : session ? (
               <>
-              <div className="session-line">
-                <strong>{session.title}</strong>
-                <small><CalendarDays size={15}/> Ditutup {date(session.end_at)}</small>
-                {session.description && <details><summary>Detail sesi</summary><p>{session.description}</p></details>}
-              </div>
-              {locked && (
-                <p className="writer-lock-note">
-                  Kamu bisa menulis lagi pada {date(access.next_allowed_at!)}.
-                </p>
-              )}
-              <div className="session-actions">
-              <Button
-                disabled={locked}
-                onClick={() => router.push("/identity")}
-              >
-                Mulai Menulis <ArrowRight size={16} />
-              </Button>
-              {resume && (
-                <Button
-                  variant="secondary"
-                  onClick={isSubmitted ? openResume : () => setResumeOpen(true)}
-                >
-                  {isSubmitted ? "Lihat tulisan terakhir" : "Buka draft"}
-                </Button>
-              )}
-              </div>
+                <div className="writer-entry-info">
+                  <h2>{session.title}</h2>
+                  <p className="writer-entry-date">
+                    <CalendarDays size={16} aria-hidden="true" /> Sampai {date(session.end_at)}
+                  </p>
+                  {session.description && (
+                    <details className="writer-entry-details">
+                      <summary>Detail sesi</summary>
+                      <p>{session.description}</p>
+                    </details>
+                  )}
+                </div>
+                {locked && (
+                  <p className="writer-entry-notice">
+                    Kamu bisa menulis lagi pada {date(access.next_allowed_at!)}.
+                  </p>
+                )}
+                <div className="writer-entry-actions">
+                  <Button disabled={locked} onClick={() => router.push("/identity")}>
+                    Mulai menulis <ArrowRight size={17} />
+                  </Button>
+                  {resume && (
+                    <Button variant="secondary" onClick={isSubmitted ? openResume : () => setResumeOpen(true)}>
+                      {isSubmitted ? "Lihat tulisan" : "Lanjutkan draft"}
+                    </Button>
+                  )}
+                </div>
               </>
             ) : (
-              <><small>{error ? "Sesi belum bisa dimuat." : "Belum ada sesi penulisan yang dibuka."}</small>
-              {resume && <Button onClick={openResume}>Lihat tulisan terakhir</Button>}</>
+              <>
+                <div className="writer-entry-info">
+                  <h2>{error ? "Sesi belum bisa dimuat." : "Belum ada sesi penulisan."}</h2>
+                </div>
+                <div className="writer-entry-actions">
+                  {resume && <Button onClick={openResume}>Lihat tulisan terakhir <ArrowRight size={17} /></Button>}
+                  {error && <Button variant="secondary" onClick={() => window.location.reload()}>Coba lagi</Button>}
+                  <Link href="/artikel" className={resume || error ? "writer-entry-read" : "btn primary writer-entry-read"}>
+                    Baca artikel <ArrowRight size={17} />
+                  </Link>
+                </div>
+              </>
             )}
           </section>
         </main>
