@@ -200,7 +200,7 @@ export type Block = z.infer<typeof blockSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type DocumentData = z.infer<typeof documentSchema>;
 export type Theme = z.infer<typeof themeSchema>;
-export type SessionData = z.infer<typeof sessionSchema> & { id: string };
+export type SessionData = Omit<z.infer<typeof sessionSchema>,"themes"> & { id: string; themes: (Theme & {used?:boolean})[] };
 export function sessionOpen(
   s: { status: string; start_at: string | Date; end_at: string | Date },
   now = new Date(),

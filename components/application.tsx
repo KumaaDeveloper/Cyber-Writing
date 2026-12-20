@@ -1,4 +1,5 @@
 "use client";
+import { Journal } from "./journal";
 import { Ink } from "./ink";
 import { CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -39,6 +40,7 @@ const Admin = dynamic(() => import("./admin"), {
 export default function Application() {
   const path = usePathname(),
     router = useRouter();
+  if(path==="/"||path==="/artikel"||path.startsWith("/artikel/"))return <Journal key={path} path={path}/>;
   if (path.startsWith("/admin")) return <Admin />;
   if (path.startsWith("/write/") || path.startsWith("/preview/"))
     return <Workspace id={path.split("/")[2]} />;
@@ -59,8 +61,7 @@ export default function Application() {
             dikirim!
           </h1>
           <p>
-            Terima kasih telah berkontribusi dalam CYWRITE. Tulisanmu akan
-            melalui proses peninjauan oleh admin.
+            Terima kasih telah berkontribusi dalam CYWRITE. Tulisanmu sudah diterbitkan.
           </p>
           <div className="success-actions">
             <Button
@@ -144,10 +145,7 @@ function WriterStart({ step }: { step: number }) {
           if (d.writer_access) setAccess(d.writer_access);
           if (d.drafts.length) {
             setResume(d.drafts[0]);
-            setResumeOpen(
-              ["draft", "revision"].includes(d.drafts[0].status) &&
-                !d.writer_access?.locked,
-            );
+            setResumeOpen(false);
           }
         }
       })
@@ -403,13 +401,14 @@ function WriterStart({ step }: { step: number }) {
                       className={
                         "theme-card " + (selected === t.id ? "selected" : "")
                       }
-                      disabled={!t.available}
+                      disabled={!t.available || !!t.used}
                       onClick={() => setSelected(t.id!)}
                     >
                       <div>
                         <h3>{t.title}</h3>
                         {t.description && <p>{t.description}</p>}
                         {t.instructions && <small>{t.instructions}</small>}
+                        {t.used && <span className="badge">Sudah dikirim</span>}
                         {!t.available && (
                           <span className="badge">Tidak tersedia</span>
                         )}
@@ -423,7 +422,7 @@ function WriterStart({ step }: { step: number }) {
                 <div className="form-bottom">
                   <Link href="/identity">Kembali</Link>
                   <Button
-                    disabled={!selected || busy}
+                    disabled={!selected || busy || !session.themes.some(t=>t.id===selected&&t.available&&!t.used)}
                     onClick={() => setThemeConfirm(true)}
                   >
                     Mulai menulis <ArrowRight size={16} />

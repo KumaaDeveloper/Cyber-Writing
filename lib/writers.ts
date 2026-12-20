@@ -106,8 +106,14 @@ export async function createDraft(
     if (pattern && !new RegExp(pattern.value).test(identity.nim))
       fail(400, "NIM tidak sesuai aturan sesi.");
     await assertWriterAvailable(ownerHash, identity.nim, tx);
+    const [claim]=await rows(sql`SELECT submission_id FROM article_claims WHERE owner_hash=${ownerHash} AND theme_id=${themeId}`,tx);
+    if(claim){
+      const [revision]=await rows(sql`SELECT id FROM submissions WHERE id=${claim.submission_id} AND owner_hash=${ownerHash} AND status='revision'`,tx);
+      if(revision)return revision;
+      fail(409,"Kamu sudah mengirim artikel untuk tema ini.");
+    }
     const [existing] = await rows(
-      sql`SELECT id FROM submissions WHERE owner_hash=${ownerHash} AND session_id=${sessionId} AND status IN ('draft','revision') AND (status<>'draft' OR updated_at>now()-interval '24 hours') ORDER BY updated_at DESC LIMIT 1`,
+      sql`SELECT id FROM submissions WHERE owner_hash=${ownerHash} AND theme_id=${themeId} AND status IN ('draft','revision') AND (status<>'draft' OR updated_at>now()-interval '24 hours') ORDER BY updated_at DESC LIMIT 1`,
       tx,
     );
     if (existing) return existing;

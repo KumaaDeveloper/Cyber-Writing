@@ -27,6 +27,7 @@ const owner = "browser-one";
 let sessionId: string, themeId: string, firstId: string, secondId: string;
 before(async () => {
   await migrateDatabase(client);
+  await pg.exec("UPDATE settings SET value='24' WHERE key='writer_cooldown_hours'");
   sessionId = (
     await pg.query<{ id: string }>(
       "INSERT INTO writing_sessions(title,start_at,end_at,max_pages,status) VALUES('Sesi uji',now()-interval '1 day',now()+interval '7 days',8,'open') RETURNING id",

@@ -1,3 +1,4 @@
+import {publish,type Approval} from "./articles";
 import { db, rows, sql, type Executor } from "./db";
 import {
   writerAccess,
@@ -138,6 +139,7 @@ export async function saveDocument(
   adminId?: string,
   submit = false,
   database = db(),
+  approval?:Approval,
 ) {
   return database.transaction(async (tx) => {
     const { s, session } = await lockDocument(id, tx, ownerHash, submit);
@@ -162,6 +164,11 @@ export async function saveDocument(
     );
     const saved = await writeContent(id, doc, tx);
     if (submit) {
+      if(approval){
+        const [claim]=await rows(sql`INSERT INTO article_claims(theme_id,owner_hash,submission_id) VALUES(${s.theme_id},${s.owner_hash},${id}) ON CONFLICT(theme_id,owner_hash) DO UPDATE SET submission_id=excluded.submission_id WHERE article_claims.submission_id=excluded.submission_id RETURNING submission_id`,tx)
+        if(!claim)fail(409,"Kamu sudah mengirim artikel untuk tema ini.")
+        await publish(id,doc.version+1,approval,tx)
+      }
       await rows(
         sql`UPDATE submissions SET status='submitted',submitted_at=now() WHERE id=${id}`,
         tx,

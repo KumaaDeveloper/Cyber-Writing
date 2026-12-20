@@ -1,3 +1,5 @@
+import {catalog,readArticle,rateArticle,publish} from "@/lib/articles";
+import {screen} from "@/lib/moderation";
 import { configurationError } from "@/lib/config-errors";
 import { checkGeminiConnection } from "@/lib/gemini-transport";
 import { writerAccess, createDraft } from "@/lib/writers";
@@ -70,16 +72,33 @@ async function handler(
       await cleanDeletedAssets().catch(() => {});
       return json({ deleted });
     }
+    if(area==="articles"){
+      const params=new URL(req.url).searchParams
+      if(!id&&method==="GET"){
+        if(!process.env.DATABASE_URL)return json({items:[],themes:[],total:0})
+        const theme=params.get("theme")
+        return json(await catalog(params.get("home")==="1",theme?uuid(theme):null,z.coerce.number().int().min(1).max(100000).parse(params.get("page")||1)))
+      }
+      if(id&&method==="GET")return json(await readArticle(uuid(id),await optionalOwner()))
+      if(id&&action==="rating"&&method==="POST"){
+        const {score}=z.object({score:z.number().int().min(1).max(5)}).parse(await readJson(req))
+        const reader=await owner(true)
+        await limit("vote:"+reader,60,600)
+        await limit("vote-ip:"+clientIP(req),300,600)
+        return json(await rateArticle(uuid(id),reader,score))
+      }
+    }
     if (area === "public" && method === "GET") {
       if (!process.env.DATABASE_URL)
         return json({ session: null, configured: false });
+      const browser=await optionalOwner()
       const [sessions, [setting], access] = await Promise.all([
-        rows(sql`SELECT w.*, COALESCE((SELECT json_agg(t ORDER BY t.display_order)
+        rows(sql`SELECT w.*, COALESCE((SELECT json_agg(to_jsonb(t)||jsonb_build_object('used',EXISTS(SELECT 1 FROM article_claims c WHERE c.theme_id=t.id AND c.owner_hash=${browser} AND NOT EXISTS(SELECT 1 FROM submissions u WHERE u.id=c.submission_id AND u.status='revision'))) ORDER BY t.display_order)
           FROM session_themes t WHERE t.session_id=w.id),'[]'::json) AS themes
           FROM writing_sessions w WHERE w.status<>'closed' AND w.start_at<=now()
           AND w.end_at>now() ORDER BY w.start_at LIMIT 1`),
         rows(sql`SELECT value FROM settings WHERE key='nim_pattern'`),
-        optionalOwner().then(hash => writerAccess(hash)),
+        writerAccess(browser),
       ]);
       return json({configured:true,nim_pattern:setting?.value,writer_access:access,session:sessions[0] ?? null});
     }
@@ -158,15 +177,18 @@ async function handler(
       if (method === "GET") return json(await getDocument(id));
       if (method === "PUT" || (method === "POST" && action === "submit")) {
         await limit("save:" + ownerHash, 240, 60);
-        return json(
-          await saveDocument(
-            id,
-            documentSchema.parse(await readJson(req)),
-            ownerHash,
-            undefined,
-            action === "submit",
-          ),
-        );
+        const input=await readJson(req)
+        const doc=documentSchema.parse(input)
+        if(method==="POST"&&action==="submit"){
+          await limit("submit:"+ownerHash,12,3600)
+          await limit("submit-ip:"+clientIP(req),100,3600)
+          const photo=z.object({photo:z.string().max(2000).optional()}).parse(input).photo||""
+          const [existing]=await rows(sql`SELECT id FROM article_catalog WHERE id=${id}`)
+          if(existing)return json({status:"submitted",id})
+          const approval=await screen(id,doc,photo)
+          return json(await saveDocument(id,doc,ownerHash,undefined,true,db(),approval))
+        }
+        return json(await saveDocument(id,doc,ownerHash))
       }
       if (method === "DELETE") {
         await db().transaction(async (tx) => {
@@ -206,12 +228,13 @@ async function handler(
       }).metadata();
       if (!["png", "jpeg", "webp"].includes(metadata.format || ""))
         fail(400, "Isi file bukan gambar yang didukung.");
+      const portrait = new URL(req.url).searchParams.get("portrait")==="1";
       const buffer = await sharp(input, { limitInputPixels: 25000000 })
         .rotate()
         .resize({
-          width: 2400,
-          height: 2400,
-          fit: "inside",
+          width: portrait?256:2400,
+          height: portrait?256:2400,
+          fit: portrait?"cover":"inside",
           withoutEnlargement: true,
         })
         .webp({ quality: 85 })
@@ -263,6 +286,53 @@ async function handler(
       const resource = id;
       const target = action;
       const sub = path[3];
+      if(resource==="articles"){
+        if(method==="GET"&&!target){
+          const params=new URL(req.url).searchParams
+          const page=z.coerce.number().int().min(1).max(100000).parse(params.get("page")||1)
+          const filter=params.get("status")||""
+          const search="%"+(params.get("q")||"").slice(0,100)+"%"
+          const items=await rows(sql`WITH data AS (SELECT s.id,s.title,w.name,t.title AS theme,s.updated_at,
+           CASE WHEN c.passed=false AND c.version=s.content_version THEN 'rejected'
+                WHEN a.version=s.content_version AND a.visible AND s.status IN ('submitted','reviewed') THEN 'visible'
+                WHEN a.version=s.content_version AND NOT a.visible THEN 'hidden' ELSE 'pending' END AS state,
+           s.status IN ('submitted','reviewed') AS eligible, CASE WHEN c.version=s.content_version THEN c.reason END AS reason,
+           (SELECT count(*)::int FROM article_ratings WHERE article_id=s.id) AS votes,
+           (SELECT round(avg(score),1) FROM article_ratings WHERE article_id=s.id) AS rating
+           FROM submissions s JOIN writers w ON w.id=s.writer_id JOIN session_themes t ON t.id=s.theme_id
+           LEFT JOIN articles a ON a.submission_id=s.id LEFT JOIN article_checks c ON c.submission_id=s.id
+           WHERE (s.status IN ('submitted','reviewed') OR a.submission_id IS NOT NULL OR c.submission_id IS NOT NULL)
+           AND (s.title ILIKE ${search} OR w.name ILIKE ${search} OR t.title ILIKE ${search}))
+           SELECT *,count(*) OVER()::int total FROM data WHERE (${filter}='' OR state=${filter}) ORDER BY updated_at DESC,id LIMIT 20 OFFSET ${(page-1)*20}`)
+          return json({items,total:items[0]?.total||0})
+        }
+        uuid(target)
+        if(method==="PATCH"){
+          const {visible}=z.object({visible:z.boolean()}).parse(await readJson(req))
+          await db().transaction(async tx=>{
+            const {s}=await lockDocument(target,tx)
+            if(visible&&!['submitted','reviewed'].includes(s.status))fail(409,"Tulisan sedang direvisi.")
+            const updated=await rows(sql`UPDATE articles SET visible=${visible} WHERE submission_id=${target} AND version=${s.content_version} RETURNING submission_id`,tx)
+            if(!updated.length)fail(409,"Periksa ulang tulisan ini sebelum terbit.")
+            await audit(a.id,visible?"article.show":"article.hide",target,tx)
+          })
+          return json({ok:true})
+        }
+        if(method==="POST"&&sub==="publish"){
+          await limit("publish:"+a.id,60,3600)
+          const doc=documentSchema.parse(await getDocument(target))
+          const [old]=await rows(sql`SELECT photo FROM articles WHERE submission_id=${target}`)
+          const approval=await screen(target,doc,old?.photo||"",true)
+          await db().transaction(async tx=>{
+            const {s}=await lockDocument(target,tx)
+            if(s.content_version!==doc.version||!['submitted','reviewed'].includes(s.status))fail(409,"Tulisan sudah berubah.")
+            await rows(sql`INSERT INTO article_claims(theme_id,owner_hash,submission_id) VALUES(${s.theme_id},${s.owner_hash},${target}) ON CONFLICT DO NOTHING`,tx)
+            await publish(target,doc.version,approval,tx,true)
+            await audit(a.id,"article.publish",target,tx)
+          })
+          return json({ok:true})
+        }
+      }
       if (resource === "dashboard" && method === "GET") {
         const [stats] = await rows(
           sql`SELECT
@@ -438,6 +508,8 @@ async function handler(
                 sql`UPDATE submissions SET is_starred=${b.is_starred} WHERE id=${target}`,
                 tx,
               );
+            if (b.status==="revision"||b.status==="draft")
+              await rows(sql`UPDATE articles SET visible=false WHERE submission_id=${target}`,tx)
             if (b.status)
               await rows(
                 sql`UPDATE submissions SET status=${b.status},updated_at=now() WHERE id=${target}`,

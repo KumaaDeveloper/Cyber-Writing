@@ -1,4 +1,5 @@
 "use client";
+import {ArticleAdmin} from "./article-admin";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -87,6 +88,7 @@ export default function Admin() {
   if (section === "submissions" && docId) return <Workspace id={docId} admin />;
   const nav = [
     ["dashboard", LayoutDashboard, "Dashboard"],
+    ["articles", FileText, "Artikel"],
     ["sessions", Layers, "Kelola sesi"],
     ["starred", Star, "Berbintang"],
     ["ai-reviews", Sparkles, "Pemeriksaan AI"],
@@ -160,7 +162,7 @@ export default function Admin() {
           <ErrorBox message={error} />
           {section === "dashboard" ? (
             <Dashboard />
-          ) : section === "sessions" ? (
+          ) : section === "articles" ? <ArticleAdmin/> : section === "sessions" ? (
             sessionSubmissions ? (
               <SubmissionList
                 key={docId}
@@ -981,7 +983,7 @@ function AdminSettings() {
     [message, setMessage] = useState(""),
     [min, setMin] = useState(5),
     [max, setMax] = useState(20),
-    [cooldownHours, setCooldownHours] = useState(24),
+    [cooldownHours, setCooldownHours] = useState(0),
     [testingGemini, setTestingGemini] = useState(false),
     [geminiResult, setGeminiResult] = useState("");
   const form = useForm<{ currentPassword: string; newPassword: string }>();
@@ -992,7 +994,7 @@ function AdminSettings() {
         setCooldownHours(
           Number(
             d.settings.find((s: any) => s.key === "writer_cooldown_hours")
-              ?.value ?? 24,
+              ?.value ?? 0,
           ),
         );
         const pattern = d.settings.find(
@@ -1129,7 +1131,7 @@ function AdminSettings() {
                 value={cooldownHours}
                 onChange={(e) => setCooldownHours(Number(e.target.value))}
               />
-              <small>Default 24 jam. Isi 0 untuk menonaktifkan jeda.</small>
+              <small>Isi 0 agar penulis bisa langsung memilih tema lain. Satu artikel per tema per browser.</small>
             </label>
             <Button>Simpan jeda</Button>
           </form>

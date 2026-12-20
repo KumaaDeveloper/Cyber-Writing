@@ -43,12 +43,13 @@ export async function generateGeminiContent(
   p: GenerateContentParameters,
   apiKey: string,
   request: Fetcher = fetch,
+  images: string[] = [],
 ): Promise<GenerateContentResponse> {
   if (typeof p.contents !== "string")
     throw new AppError(500, "Format permintaan pemeriksaan tidak valid.");
   const config = p.config || {};
   const body: any = {
-    contents: [{ role: "user", parts: [{ text: p.contents }] }],
+    contents: [{ role: "user", parts: [{ text: p.contents }, ...images.map(data=>({inlineData:{mimeType:"image/webp",data}}))] }],
     generationConfig: { temperature: config.temperature ?? 0.1 },
   };
   if (typeof config.systemInstruction === "string")

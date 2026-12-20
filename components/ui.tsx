@@ -123,7 +123,7 @@ export async function api<T = any>(
 ): Promise<T> {
   const result = await fetch("/api/" + url, {
     method,
-    signal: AbortSignal.timeout(url.includes("/review") ? 110000 : 30000),
+    signal: AbortSignal.timeout(/\/(review|submit|publish)$/.test(url) ? 110000 : 30000),
     credentials: "same-origin",
     headers:
       body instanceof FormData ? {} : { "Content-Type": "application/json" },

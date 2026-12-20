@@ -115,6 +115,7 @@ export default function Workspace({
     [drawer, setDrawer] = useState(false),
     [insert, setInsert] = useState(""),
     [submitOpen, setSubmitOpen] = useState(false),
+    [photo,setPhoto]=useState(""),
     [busy, setBusy] = useState(false),
     [confirmDelete, setConfirmDelete] = useState<{
       type: "page" | "block";
@@ -1230,13 +1231,13 @@ export default function Workspace({
                               blockChange(b.id, { ...b, alt: e.target.value })
                             }
                           />
-                          <input
+                          {admin&&<input
                             aria-label="URL gambar"
                             value={b.url}
                             onChange={(e) =>
                               blockChange(b.id, { ...b, url: e.target.value })
                             }
-                          />
+                          />}
                           <div className="form-grid">
                             <label>
                               Lebar {b.width}%
@@ -1339,7 +1340,7 @@ export default function Workspace({
             }}
           />
         </label>
-        <p className="muted">Atau gunakan tautan HTTPS</p>
+        {admin&&<><p className="muted">Atau gunakan tautan HTTPS</p>
         {insert === "gallery" ? (
           <textarea
             placeholder="Satu URL HTTPS per baris (maks. 12)"
@@ -1360,7 +1361,7 @@ export default function Workspace({
           }
         >
           Tambahkan {insert === "gallery" ? "galeri" : "gambar"}
-        </Button>
+        </Button></>}
       </Modal>
       <Modal
         open={insert === "reference"}
@@ -1455,10 +1456,21 @@ export default function Workspace({
       </Modal>
       <Modal
         open={submitOpen}
-        onOpenChange={setSubmitOpen}
+        onOpenChange={v=>{if(!busy)setSubmitOpen(v)}}
         title="Siap membagikan tulisanmu?"
-        description="Setelah dikirim, tulisan terkunci hingga pengurus membukanya untuk revisi."
+        description="AI memeriksa kesesuaian tema, plagiasi, dan konten tidak pantas. Jika lolos, artikel, nama, dan foto langsung tampil publik."
       >
+        <label className="portrait-field">
+          {photo&&<img src={photo} alt="Foto penulis"/>}
+          <span>Foto penulis (opsional)
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={async e=>{
+            const file=e.target.files?.[0];e.target.value="";if(!file)return
+            const invalid=imageUploadError(file);if(invalid){setError(invalid);return}
+            setBusy(true);setError("")
+            try{const data=new FormData();data.set("file",file);const r=await api("upload?id="+id+"&portrait=1","POST",data);setPhoto(r.url)}
+            catch(err){setError(errorText(err))}finally{setBusy(false)}
+          }}/></span></label>
+          {photo&&<button type="button" disabled={busy} onClick={()=>setPhoto("")}>Hapus foto</button>}
         <dl className="summary-list">
           <dt>Penulis</dt>
           <dd>
@@ -1501,14 +1513,15 @@ export default function Workspace({
                 );
               if (dirty.current && !(await save()))
                 throw new Error("Simpan perubahan ke server sebelum mengirim.");
-              const r = await api(
+              setError("");
+              await api(
                 endpoint + "/submit",
                 "POST",
-                documentBody(current.current!),
+                {...documentBody(current.current!),photo},
               );
               dirty.current = false;
               await del(localKey);
-              router.push("/success");
+              router.replace("/artikel/"+id);
             } catch (e) {
               setError(errorText(e));
             } finally {
@@ -1516,7 +1529,7 @@ export default function Workspace({
             }
           }}
         >
-          {busy ? "Mengirim..." : "Kirim tulisan"} <Send size={16} />
+          {busy ? "Memproses…" : "Kirim dan terbitkan"} <Send size={16} />
         </Button>
       </Modal>
       <Modal
